@@ -118,6 +118,7 @@ img { display: block; max-width: 100%; }
   color: var(--text-2);
 }
 
+
 .screen-content {
   flex: 1;
   overflow-y: auto;
