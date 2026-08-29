@@ -1,0 +1,10 @@
+{
+  "description": "Create stunning CVs effortlessly with this user-friendly app, allowing users to generate personalized resumes in PDF or JPEG formats.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
