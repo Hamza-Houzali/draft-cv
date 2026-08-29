@@ -138,23 +138,6 @@ function WelcomeScreen({ lang, onStart, onSwitchLang }: {
   );
 }
 
-// ── Status Bar ────────────────────────────────────────────────────────────────
-
-function StatusBar({ dark = false }: { dark?: boolean }) {
-  const color = dark ? "rgba(255,255,255,0.7)" : "var(--text-2)";
-  const notchBg = dark ? "transparent" : "var(--surface)";
-  return (
-    <div className="status-bar" style={{ position: "relative", zIndex: 10 }}>
-      <span className="status-bar__time" style={{ color }}>9:41</span>
-      <div className="status-bar__notch" style={{ background: notchBg }} />
-      <div className="status-bar__icons" style={{ color }}>
-        <span>●●●</span>
-        <span>🔋</span>
-      </div>
-    </div>
-  );
-}
-
 // ── App Root ──────────────────────────────────────────────────────────────────
 
 export default function App() {
@@ -183,7 +166,6 @@ export default function App() {
   return (
     <div className="app-root">
       <div className="phone-shell">
-        <StatusBar dark={isSplash} />
 
         <div className="screen-content">
           {screen === "splash" && <SplashScreen />}
