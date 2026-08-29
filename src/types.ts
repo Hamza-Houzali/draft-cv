@@ -49,13 +49,15 @@ export interface LangEntry {
 export interface CVData {
   photo: string;
   name: string;
-  title: string;
+  title: string;           // Titre / Accroche
   email: string;
   phone: string;
   location: string;
   website: string;
   linkedin: string;
-  summary: string;
+  drivingLicense: string;  // Permis de conduire
+  availability: string;    // Disponibilité
+  summary: string;         // Objectif professionnel
   experience: WorkExp[];
   education: Education[];
   skills: Skill[];
@@ -74,6 +76,8 @@ export const EMPTY_CV: CVData = {
   location: "",
   website: "",
   linkedin: "",
+  drivingLicense: "",
+  availability: "",
   summary: "",
   experience: [],
   education: [],

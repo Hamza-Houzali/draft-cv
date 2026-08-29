@@ -5,15 +5,14 @@ import { t } from "./i18n";
 
 // ── Reusable Field Components ─────────────────────────────────────────────────
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({ label, children, required = false }: { label: string; children: React.ReactNode; required?: boolean }) {
   return (
     <div className="field-group">
-      <label className="field-label">{label}</label>
+      <label className="field-label">{label}{required && " *"}</label>
       {children}
     </div>
   );
 }
-
 
 function Input(props: React.InputHTMLAttributes<HTMLInputElement>) {
   return <input className="field-input" {...props} />;
@@ -21,6 +20,10 @@ function Input(props: React.InputHTMLAttributes<HTMLInputElement>) {
 
 function Textarea(props: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
   return <textarea className="field-textarea" {...props} />;
+}
+
+function Select(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
+  return <select className="field-select" {...props} />;
 }
 
 function EmptyState({ icon, title, sub }: { icon: string; title: string; sub: string }) {
@@ -33,11 +36,12 @@ function EmptyState({ icon, title, sub }: { icon: string; title: string; sub: st
   );
 }
 
-// ── Step 1: Coordonnées ───────────────────────────────────────────────────────
+// ── Step 1: Informations (Coordonnées + Objectif professionnel) ──────────────
 
 function StepCoordonnees({ data, update, lang }: { data: CVData; update: (p: Partial<CVData>) => void; lang: Lang }) {
   const tr = t(lang);
   const fileRef = useRef<HTMLInputElement>(null);
+  const max = 420;
 
   const handlePhoto = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -60,15 +64,19 @@ function StepCoordonnees({ data, update, lang }: { data: CVData; update: (p: Par
         <button className="avatar-hint" onClick={() => fileRef.current?.click()}>
           {data.photo ? tr.changePhoto : tr.addPhoto}
         </button>
+        <p style={{ fontSize: 11, color: "var(--text-3)", textAlign: "center", marginTop: 4 }}>
+          {tr.photoTip}
+        </p>
         <input ref={fileRef} type="file" accept="image/*" hidden onChange={handlePhoto} />
       </div>
 
-      <Field label={`${tr.name} *`}>
+      <Field label={tr.name} required>
         <Input placeholder={tr.namePh} value={data.name} onChange={(e) => update({ name: e.target.value })} />
       </Field>
 
-      <Field label={`${tr.jobTitle} *`}>
+      <Field label={tr.jobTitle} required>
         <Input placeholder={tr.jobTitlePh} value={data.title} onChange={(e) => update({ title: e.target.value })} />
+        <p style={{ fontSize: 11, color: "var(--text-3)", marginTop: 4 }}>{tr.jobTitleTip}</p>
       </Field>
 
       <div className="field-row">
@@ -92,31 +100,87 @@ function StepCoordonnees({ data, update, lang }: { data: CVData; update: (p: Par
           <Input placeholder={tr.linkedinPh} value={data.linkedin} onChange={(e) => update({ linkedin: e.target.value })} />
         </Field>
       </div>
+
+      <div className="field-row">
+        <Field label={tr.drivingLicense}>
+          <Input placeholder={tr.drivingLicensePh} value={data.drivingLicense} onChange={(e) => update({ drivingLicense: e.target.value })} />
+        </Field>
+        <Field label={tr.availability}>
+          <Input placeholder={tr.availabilityPh} value={data.availability} onChange={(e) => update({ availability: e.target.value })} />
+        </Field>
+      </div>
+
+      {/* Objectif professionnel intégré ici */}
+      <div style={{ marginTop: 8 }}>
+        <div className="tip-card" style={{ marginBottom: 20 }}>
+          <span className="tip-card__icon">💡</span>
+          <span className="tip-card__text">{tr.summaryTip.replace("💡 ", "")}</span>
+        </div>
+        <Field label={tr.summary}>
+          <Textarea
+            rows={7}
+            placeholder={tr.summaryPh}
+            value={data.summary}
+            maxLength={max}
+            onChange={(e) => update({ summary: e.target.value })}
+          />
+          <div className="field-char-count">{data.summary.length}/{max}</div>
+        </Field>
+      </div>
     </div>
   );
 }
 
-// ── Step 2: Profil ────────────────────────────────────────────────────────────
+// ── Step 2: Formation ─────────────────────────────────────────────────────────
 
-function StepProfil({ data, update, lang }: { data: CVData; update: (p: Partial<CVData>) => void; lang: Lang }) {
+function StepFormation({ data, update, lang }: { data: CVData; update: (p: Partial<CVData>) => void; lang: Lang }) {
   const tr = t(lang);
-  const max = 420;
+
+  const add = () => update({
+    education: [...data.education, { id: uid(), school: "", degree: "", field: "", year: "" }]
+  });
+
+  const upd = (id: string, patch: Partial<Education>) =>
+    update({ education: data.education.map((e) => e.id === id ? { ...e, ...patch } : e) });
+
+  const del = (id: string) => update({ education: data.education.filter((e) => e.id !== id) });
+
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-      <div className="tip-card">
-        <span className="tip-card__icon">💡</span>
-        <span className="tip-card__text">{tr.summaryTip.replace("💡 ", "")}</span>
-      </div>
-      <Field label={tr.summary}>
-        <Textarea
-          rows={7}
-          placeholder={tr.summaryPh}
-          value={data.summary}
-          maxLength={max}
-          onChange={(e) => update({ summary: e.target.value })}
-        />
-        <div className="field-char-count">{data.summary.length}/{max}</div>
-      </Field>
+      {data.education.length === 0 && (
+        <EmptyState icon="🎓" title={tr.noEducation} sub={tr.noEducationSub} />
+      )}
+
+      {data.education.map((edu, i) => (
+        <div key={edu.id} className="entry-card">
+          <div className="entry-card__header">
+            <div className="entry-card__number">
+              <div className="entry-card__number-badge">{i + 1}</div>
+              {tr.education}
+            </div>
+            <button className="btn btn--sm btn--danger" onClick={() => del(edu.id)}>{tr.delete}</button>
+          </div>
+
+          <Field label={tr.school}>
+            <Input placeholder={tr.schoolPh} value={edu.school} onChange={(e) => upd(edu.id, { school: e.target.value })} />
+          </Field>
+
+          <div className="field-row">
+            <Field label={tr.degree}>
+              <Input placeholder={tr.degreePh} value={edu.degree} onChange={(e) => upd(edu.id, { degree: e.target.value })} />
+            </Field>
+            <Field label={tr.field}>
+              <Input placeholder={tr.fieldPh} value={edu.field} onChange={(e) => upd(edu.id, { field: e.target.value })} />
+            </Field>
+          </div>
+
+          <Field label={tr.year}>
+            <Input placeholder={tr.yearPh} value={edu.year} onChange={(e) => upd(edu.id, { year: e.target.value })} />
+          </Field>
+        </div>
+      ))}
+
+      <button className="btn btn--secondary" onClick={add}>{tr.addEducation}</button>
     </div>
   );
 }
@@ -192,65 +256,12 @@ function StepExperience({ data, update, lang }: { data: CVData; update: (p: Part
   );
 }
 
-// ── Step 4: Formation ─────────────────────────────────────────────────────────
-
-function StepFormation({ data, update, lang }: { data: CVData; update: (p: Partial<CVData>) => void; lang: Lang }) {
-  const tr = t(lang);
-
-  const add = () => update({
-    education: [...data.education, { id: uid(), school: "", degree: "", field: "", year: "" }]
-  });
-
-  const upd = (id: string, patch: Partial<Education>) =>
-    update({ education: data.education.map((e) => e.id === id ? { ...e, ...patch } : e) });
-
-  const del = (id: string) => update({ education: data.education.filter((e) => e.id !== id) });
-
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-      {data.education.length === 0 && (
-        <EmptyState icon="🎓" title={tr.noEducation} sub={tr.noEducationSub} />
-      )}
-
-      {data.education.map((edu, i) => (
-        <div key={edu.id} className="entry-card">
-          <div className="entry-card__header">
-            <div className="entry-card__number">
-              <div className="entry-card__number-badge">{i + 1}</div>
-              {tr.education}
-            </div>
-            <button className="btn btn--sm btn--danger" onClick={() => del(edu.id)}>{tr.delete}</button>
-          </div>
-
-          <Field label={tr.school}>
-            <Input placeholder={tr.schoolPh} value={edu.school} onChange={(e) => upd(edu.id, { school: e.target.value })} />
-          </Field>
-
-          <div className="field-row">
-            <Field label={tr.degree}>
-              <Input placeholder={tr.degreePh} value={edu.degree} onChange={(e) => upd(edu.id, { degree: e.target.value })} />
-            </Field>
-            <Field label={tr.field}>
-              <Input placeholder={tr.fieldPh} value={edu.field} onChange={(e) => upd(edu.id, { field: e.target.value })} />
-            </Field>
-          </div>
-
-          <Field label={tr.year}>
-            <Input placeholder={tr.yearPh} value={edu.year} onChange={(e) => upd(edu.id, { year: e.target.value })} />
-          </Field>
-        </div>
-      ))}
-
-      <button className="btn btn--secondary" onClick={add}>{tr.addEducation}</button>
-    </div>
-  );
-}
-
-// ── Step 5: Compétences ───────────────────────────────────────────────────────
+// ── Step 4: Compétences ───────────────────────────────────────────────────────
 
 function StepCompetences({ data, update, lang }: { data: CVData; update: (p: Partial<CVData>) => void; lang: Lang }) {
   const tr = t(lang);
   const [input, setInput] = useState("");
+  const [sector, setSector] = useState<"all" | "vente" | "compta" | "info" | "industrie">("all");
 
   const addSkill = (name: string) => {
     const trimmed = name.trim();
@@ -264,13 +275,39 @@ function StepCompetences({ data, update, lang }: { data: CVData; update: (p: Par
 
   const del = (id: string) => update({ skills: data.skills.filter((s) => s.id !== id) });
 
-  const filteredSugg = tr.suggestions.filter((s) => !data.skills.find((sk) => sk.name === s)).slice(0, 8);
+  const allSuggestions = [
+    ...tr.suggestionsVente,
+    ...tr.suggestionsComptabilite,
+    ...tr.suggestionsInformatique,
+    ...tr.suggestionsIndustrie
+  ];
+
+  let filteredSugg: string[] = [];
+  if (sector === "all") {
+    filteredSugg = allSuggestions.filter((s) => !data.skills.find((sk) => sk.name === s)).slice(0, 10);
+  } else {
+    const map: Record<string, string[]> = {
+      vente: tr.suggestionsVente,
+      compta: tr.suggestionsComptabilite,
+      info: tr.suggestionsInformatique,
+      industrie: tr.suggestionsIndustrie
+    };
+    filteredSugg = (map[sector] || []).filter((s) => !data.skills.find((sk) => sk.name === s)).slice(0, 8);
+  }
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <div className="tip-card">
         <span className="tip-card__icon">⭐</span>
         <span className="tip-card__text">{tr.skillTip.replace("💡 ", "")}</span>
+      </div>
+
+      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+        <button className={`suggestion-chip ${sector === "all" ? "suggestion-chip--active" : ""}`} onClick={() => setSector("all")} style={{ background: sector === "all" ? "var(--primary)" : "transparent", color: sector === "all" ? "white" : "var(--text-2)" }}>Tous</button>
+        <button className={`suggestion-chip ${sector === "vente" ? "suggestion-chip--active" : ""}`} onClick={() => setSector("vente")} style={{ background: sector === "vente" ? "var(--primary)" : "transparent", color: sector === "vente" ? "white" : "var(--text-2)" }}>Vente</button>
+        <button className={`suggestion-chip ${sector === "compta" ? "suggestion-chip--active" : ""}`} onClick={() => setSector("compta")} style={{ background: sector === "compta" ? "var(--primary)" : "transparent", color: sector === "compta" ? "white" : "var(--text-2)" }}>Comptabilité</button>
+        <button className={`suggestion-chip ${sector === "info" ? "suggestion-chip--active" : ""}`} onClick={() => setSector("info")} style={{ background: sector === "info" ? "var(--primary)" : "transparent", color: sector === "info" ? "white" : "var(--text-2)" }}>Informatique</button>
+        <button className={`suggestion-chip ${sector === "industrie" ? "suggestion-chip--active" : ""}`} onClick={() => setSector("industrie")} style={{ background: sector === "industrie" ? "var(--primary)" : "transparent", color: sector === "industrie" ? "white" : "var(--text-2)" }}>Industrie</button>
       </div>
 
       <div className="skill-add-row">
@@ -309,7 +346,7 @@ function StepCompetences({ data, update, lang }: { data: CVData; update: (p: Par
   );
 }
 
-// ── Step 6: Projets ───────────────────────────────────────────────────────────
+// ── Step 5: Projets ───────────────────────────────────────────────────────────
 
 function StepProjets({ data, update, lang }: { data: CVData; update: (p: Partial<CVData>) => void; lang: Lang }) {
   const tr = t(lang);
@@ -363,7 +400,7 @@ function StepProjets({ data, update, lang }: { data: CVData; update: (p: Partial
   );
 }
 
-// ── Step 7: Certifications ────────────────────────────────────────────────────
+// ── Step 6: Certifications ────────────────────────────────────────────────────
 
 function StepCertifications({ data, update, lang }: { data: CVData; update: (p: Partial<CVData>) => void; lang: Lang }) {
   const tr = t(lang);
@@ -415,7 +452,7 @@ function StepCertifications({ data, update, lang }: { data: CVData; update: (p: 
   );
 }
 
-// ── Step 8: Langues ───────────────────────────────────────────────────────────
+// ── Step 7: Langues ───────────────────────────────────────────────────────────
 
 function StepLangues({ data, update, lang }: { data: CVData; update: (p: Partial<CVData>) => void; lang: Lang }) {
   const tr = t(lang);
@@ -453,7 +490,7 @@ function StepLangues({ data, update, lang }: { data: CVData; update: (p: Partial
   );
 }
 
-// ── Step 9: Centres d'intérêt ─────────────────────────────────────────────────
+// ── Step 8: Activités ─────────────────────────────────────────────────────────
 
 function StepInterets({ data, update, lang }: { data: CVData; update: (p: Partial<CVData>) => void; lang: Lang }) {
   const tr = t(lang);
@@ -468,9 +505,7 @@ function StepInterets({ data, update, lang }: { data: CVData; update: (p: Partia
 
   const del = (item: string) => update({ interests: data.interests.filter((i) => i !== item) });
 
-  const PRESETS_FR = ["Photographie 📷", "Voyages ✈️", "Musique 🎵", "Sport 🏃", "Lecture 📚", "Cuisine 👨‍🍳", "Gaming 🎮", "Art & Design 🎨", "Podcast 🎙️", "Yoga 🧘"];
-  const PRESETS_AR = ["التصوير 📷", "السفر ✈️", "الموسيقى 🎵", "الرياضة 🏃", "القراءة 📚", "الطبخ 👨‍🍳", "الألعاب 🎮", "الفن والتصميم 🎨", "البودكاست 🎙️", "اليوغا 🧘"];
-  const presets = lang === "fr" ? PRESETS_FR : PRESETS_AR;
+  const presets = tr.interestsPresets || [];
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
@@ -509,7 +544,9 @@ function StepInterets({ data, update, lang }: { data: CVData; update: (p: Partia
 
 // ── Form Screen (orchestrator) ────────────────────────────────────────────────
 
-const STEP_COUNT = 9;
+const STEP_COUNT = 8;
+// Nouvel ordre : 0:Infos, 1:Formation, 2:Expérience, 3:Compétences, 4:Projets, 5:Certifications, 6:Langues, 7:Activités
+const STEP_ORDER = [0, 1, 2, 3, 4, 5, 6, 7];
 
 export function FormScreen({ lang, data, update, onPreview }: {
   lang: Lang;
@@ -520,6 +557,9 @@ export function FormScreen({ lang, data, update, onPreview }: {
   const [step, setStep] = useState(0);
   const tr = t(lang);
   const isRTL = lang === "ar";
+
+  // Map les étapes réelles vers l'ordre affiché
+  const actualStep = STEP_ORDER[step];
 
   const canGoNext = useCallback(() => {
     if (step === 0) return data.name.trim().length > 0 && data.title.trim().length > 0;
@@ -537,20 +577,24 @@ export function FormScreen({ lang, data, update, onPreview }: {
 
   const renderStep = () => {
     const props = { data, update, lang };
-    switch (step) {
+    const s = actualStep;
+    switch (s) {
       case 0: return <StepCoordonnees {...props} />;
-      case 1: return <StepProfil {...props} />;
+      case 1: return <StepFormation {...props} />;
       case 2: return <StepExperience {...props} />;
-      case 3: return <StepFormation {...props} />;
-      case 4: return <StepCompetences {...props} />;
-      case 5: return <StepProjets {...props} />;
-      case 6: return <StepCertifications {...props} />;
-      case 7: return <StepLangues {...props} />;
-      case 8: return <StepInterets {...props} />;
+      case 3: return <StepCompetences {...props} />;
+      case 4: return <StepProjets {...props} />;
+      case 5: return <StepCertifications {...props} />;
+      case 6: return <StepLangues {...props} />;
+      case 7: return <StepInterets {...props} />;
+      default: return <StepCoordonnees {...props} />;
     }
   };
 
   const progress = ((step + 1) / STEP_COUNT) * 100;
+
+  // Afficher les noms des étapes dans le bon ordre
+  const displaySteps = STEP_ORDER.map((i) => ({ icon: tr.stepsIcons[i], label: tr.steps[i] }));
 
   return (
     <div className="form-screen" dir={tr.dir}>
@@ -560,12 +604,47 @@ export function FormScreen({ lang, data, update, onPreview }: {
           <div className="step-header__info">
             <div className="step-header__count">{tr.stepOf(step + 1, STEP_COUNT)}</div>
             <div className="step-header__name">
-              {tr.stepsIcons[step]} {tr.steps[step]}
+              {tr.stepsIcons[actualStep]} {tr.steps[actualStep]}
             </div>
           </div>
-          <button className="step-header__preview-btn" onClick={onPreview}>
-            {isRTL ? "← معاينة" : "Aperçu →"}
-          </button>
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            {/* Bouton de retour à l'accueil */}
+            <button
+              onClick={() => {
+                if (confirm(lang === "fr" ? "Quitter le formulaire ? Vos données seront perdues." : "الخروج من النموذج؟ ستضيع بياناتك.")) {
+                  window.location.href = "/";
+                }
+              }}
+              style={{
+                background: "var(--surface)",
+                border: "1.5px solid var(--border)",
+                borderRadius: 100,
+                padding: "6px 14px",
+                fontSize: 12,
+                fontWeight: 700,
+                color: "var(--text-2)",
+                cursor: "pointer",
+                display: "flex",
+                alignItems: "center",
+                gap: 4,
+                fontFamily: "var(--font-display)",
+                transition: "all var(--transition)",
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.borderColor = "var(--secondary)";
+                e.currentTarget.style.color = "var(--secondary)";
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.borderColor = "var(--border)";
+                e.currentTarget.style.color = "var(--text-2)";
+              }}
+            >
+              🏠 {lang === "fr" ? "Accueil" : "الرئيسية"}
+            </button>
+            <button className="step-header__preview-btn" onClick={onPreview}>
+              {isRTL ? "← معاينة" : "Aperçu →"}
+            </button>
+          </div>
         </div>
 
         {/* Progress bar */}
@@ -575,16 +654,16 @@ export function FormScreen({ lang, data, update, onPreview }: {
 
         {/* Step bubbles */}
         <div className="step-bubbles">
-          {tr.steps.map((_, i) => (
+          {displaySteps.map((s, i) => (
             <div
               key={i}
               className={`step-bubble ${i === step ? "step-bubble--active" : i < step ? "step-bubble--done" : ""}`}
               onClick={() => { if (i <= step || i === step + 1) setStep(i); }}
             >
               <div className="step-bubble__dot">
-                {i < step ? "✓" : tr.stepsIcons[i]}
+                {i < step ? "✓" : s.icon}
               </div>
-              <div className="step-bubble__label">{tr.steps[i]}</div>
+              <div className="step-bubble__label">{s.label}</div>
             </div>
           ))}
         </div>
